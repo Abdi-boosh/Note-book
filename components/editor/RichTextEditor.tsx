@@ -281,6 +281,11 @@ export const RichTextEditor = forwardRef<
         instruction,
         documentPlainText: editor.getText({ blockSeparator: "\n\n" }),
       });
+      if (!res.ok) {
+        setInlineError(res.error);
+        setTimeout(() => setInlineError(null), 6500);
+        return;
+      }
       const safeHtml = markdownToSafeHtml(res.text);
       editor.chain().focus().insertContentAt({ from, to }, safeHtml).run();
     } catch (err) {

@@ -183,7 +183,11 @@ export function EditorWorkspace({ documentId }: { documentId: string }) {
       markdown: content,
       selectionRange,
     });
-    await updateEditStatus({ messageId, status: "applied" });
+    try {
+      await updateEditStatus({ messageId, status: "applied" });
+    } catch {
+      // Edit is already applied locally; autosave will persist the document.
+    }
     // Trigger swift save after AI edit
     setTimeout(() => {
       void flushContentSave();
@@ -258,7 +262,7 @@ export function EditorWorkspace({ documentId }: { documentId: string }) {
             />
             <div
               className={cn(
-                "fixed bottom-0 left-0 top-14 z-40 w-[300px] shadow-xl lg:static lg:z-0 lg:w-[290px] lg:shrink-0 lg:shadow-none xl:w-[310px]"
+                "fixed bottom-0 left-0 top-14 z-40 w-[300px] shadow-xl lg:static lg:z-auto lg:w-[290px] lg:shrink-0 lg:shadow-none xl:w-[310px]"
               )}
             >
               <KnowledgeSidebar
@@ -293,7 +297,7 @@ export function EditorWorkspace({ documentId }: { documentId: string }) {
             />
             <div
               className={cn(
-                "fixed bottom-0 right-0 top-14 z-40 w-[340px] max-w-[92vw] shadow-xl lg:static lg:z-0 lg:w-[350px] lg:shrink-0 lg:shadow-none xl:w-[380px]"
+                "fixed bottom-0 right-0 top-14 z-40 w-[340px] max-w-[92vw] shadow-xl lg:static lg:z-auto lg:w-[350px] lg:shrink-0 lg:shadow-none xl:w-[380px]"
               )}
             >
               <AiChatSidebar

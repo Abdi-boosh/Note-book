@@ -111,15 +111,31 @@ export function KnowledgeSidebar({
     }
   };
 
+  const [sidebarError, setSidebarError] = useState<string | null>(null);
+
   const handleToggle = async (item: Doc<"knowledgeItems">) => {
-    await updateKnowledge({
-      knowledgeId: item._id,
-      isEnabled: !item.isEnabled,
-    });
+    setSidebarError(null);
+    try {
+      await updateKnowledge({
+        knowledgeId: item._id,
+        isEnabled: !item.isEnabled,
+      });
+    } catch (err) {
+      setSidebarError(
+        err instanceof Error ? err.message : "Could not update note."
+      );
+    }
   };
 
   const handleDelete = async (id: Id<"knowledgeItems">) => {
-    await removeKnowledge({ knowledgeId: id });
+    setSidebarError(null);
+    try {
+      await removeKnowledge({ knowledgeId: id });
+    } catch (err) {
+      setSidebarError(
+        err instanceof Error ? err.message : "Could not delete note."
+      );
+    }
   };
 
   return (
@@ -156,6 +172,19 @@ export function KnowledgeSidebar({
 
       {/* Knowledge list */}
       <div className="thin-scroll flex-1 overflow-y-auto p-3">
+        {sidebarError && (
+          <div className="mb-2.5 flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-[11px] text-red-700">
+            <span>{sidebarError}</span>
+            <button
+              type="button"
+              onClick={() => setSidebarError(null)}
+              className="shrink-0 rounded p-0.5 text-red-600 hover:bg-red-100 cursor-pointer"
+              aria-label="Dismiss error"
+            >
+              <X className="h-3 w-3" />
+            </button>
+          </div>
+        )}
         {items.length === 0 ? (
           <div className="mt-4 rounded-xl border border-dashed border-line-strong bg-paper/70 p-4 text-center">
             <p className="text-xs font-medium text-ink">

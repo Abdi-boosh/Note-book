@@ -117,18 +117,23 @@ export function AiChatSidebar({
     }
 
     try {
-      await sendChatMessage({
+      const result = await sendChatMessage({
         documentId,
         prompt: trimmed,
         documentPlainText: getDocumentPlainText(),
         selectedText: activeSelection?.text,
       });
+      if (!result.ok) {
+        setError(result.error);
+        setPrompt(trimmed);
+      }
     } catch (err) {
       setError(
         err instanceof Error
           ? err.message
           : "Could not reach OpenAI. Please try again."
       );
+      setPrompt(trimmed);
     } finally {
       setSending(false);
     }
@@ -386,8 +391,16 @@ export function AiChatSidebar({
       {/* Composer */}
       <div className="border-t border-line bg-paper p-3">
         {error && (
-          <div className="mb-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-1.5 text-[11px] leading-snug text-red-700">
-            {error}
+          <div className="mb-2 flex items-start justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-2.5 py-2 text-[11px] leading-snug text-red-700">
+            <span>{error}</span>
+            <button
+              type="button"
+              onClick={() => setError(null)}
+              className="shrink-0 rounded p-0.5 text-red-600 hover:bg-red-100 cursor-pointer"
+              aria-label="Dismiss error"
+            >
+              <X className="h-3 w-3" />
+            </button>
           </div>
         )}
 

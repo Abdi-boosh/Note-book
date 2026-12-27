@@ -27,10 +27,12 @@ export function markdownToSafeHtml(markdown: string): string {
   const htmlString = typeof rawHtml === "string" ? rawHtml : "";
 
   if (typeof window === "undefined") {
-    return htmlString;
+    return "";
   }
 
   return DOMPurify.sanitize(htmlString, {
+    ALLOW_UNKNOWN_PROTOCOLS: false,
+    ALLOWED_URI_REGEXP: /^(?:(?:https?|mailto):|[^a-z]|[a-z+.-]+(?:[^a-z+.-:]|$))/i,
     ALLOWED_TAGS: [
       "p",
       "br",

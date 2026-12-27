@@ -87,15 +87,37 @@ function buildKnowledgeBlock(
 }
 
 function formatOpenAIError(err: unknown): string {
-  if (err instanceof Error) {
-    if (err.message.includes("OPENAI_API_KEY")) return err.message;
-    if (err.message.includes("401")) {
-      return "Your OpenAI API key appears invalid. Please verify OPENAI_API_KEY in Convex env settings.";
-    }
-    if (err.message.includes("429")) {
-      return "OpenAI rate limit or quota exceeded. Please try again shortly.";
-    }
-    return `AI error: ${err.message}`;
+  const apiErr = err as {
+    status?: number;
+    code?: string;
+    type?: string;
+    error?: { code?: string; type?: string; message?: string };
+    message?: string;
+  };
+  const code = apiErr?.code ?? apiErr?.error?.code ?? "";
+  const message =
+    apiErr?.error?.message ?? (err instanceof Error ? err.message : "");
+
+  if (message.includes("OPENAI_API_KEY")) return message;
+
+  if (
+    code === "insufficient_quota" ||
+    message.toLowerCase().includes("insufficient_quota") ||
+    message.toLowerCase().includes("exceeded your current quota")
+  ) {
+    return "Your OpenAI API account has run out of credits or billing is not set up (insufficient_quota). Add credits at platform.openai.com/settings/organization/billing and try again.";
+  }
+  if (apiErr?.status === 401 || message.includes("401")) {
+    return "Your OpenAI API key appears invalid. Verify OPENAI_API_KEY in Convex env settings.";
+  }
+  if (apiErr?.status === 429 || message.includes("429")) {
+    return "OpenAI rate limit reached temporarily. Please wait a few seconds and try again.";
+  }
+  if (apiErr?.status === 404 || code === "model_not_found") {
+    return "The configured OpenAI model was not found or is unavailable for your API key. Check OPENAI_MODEL in Convex env settings.";
+  }
+  if (message) {
+    return `AI error: ${message}`;
   }
   return "An unexpected error occurred while contacting OpenAI.";
 }
@@ -116,12 +138,14 @@ export const sendChatMessage = action({
   handler: async (
     ctx,
     args
-  ): Promise<{ ok: true; truncated: boolean }> => {
+  ): Promise<
+    { ok: true; truncated: boolean } | { ok: false; error: string }
+  > => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Unauthorized");
 
-    const prompt = args.prompt.trim();
-    if (!prompt) throw new Error("Message cannot be empty.");
+    const prompt = args.prompt.trim().slice(0, 10_000);
+    if (!prompt) return { ok: false, error: "Message cannot be empty." };
 
     const context: PromptContext = await ctx.runQuery(
       internal.chat.getPromptContext,
@@ -131,7 +155,7 @@ export const sendChatMessage = action({
       }
     );
 
-    const selectedText = args.selectedText?.trim();
+    const selectedText = args.selectedText?.trim().slice(0, 12_000);
     const docText = (args.documentPlainText ?? context.document.plainText).slice(
       0,
       MAX_DOC_CHARS
@@ -139,13 +163,6 @@ export const sendChatMessage = action({
     const { text: knowledgeBlock, truncated } = buildKnowledgeBlock(
       context.knowledge
     );
-
-    await ctx.runMutation(internal.chat.saveUserMessage, {
-      documentId: args.documentId,
-      userId,
-      content: prompt,
-      selectedContext: selectedText,
-    });
 
     const systemPrompt = [
       "You are Note Keber, an expert AI writing partner embedded inside a rich-text document editor.",
@@ -228,6 +245,13 @@ export const sendChatMessage = action({
           }
         : undefined;
 
+      await ctx.runMutation(internal.chat.saveUserMessage, {
+        documentId: args.documentId,
+        userId,
+        content: prompt,
+        selectedContext: selectedText,
+      });
+
       await ctx.runMutation(internal.chat.saveAssistantMessage, {
         documentId: args.documentId,
         userId,
@@ -238,12 +262,7 @@ export const sendChatMessage = action({
       return { ok: true, truncated };
     } catch (err) {
       const message = formatOpenAIError(err);
-      await ctx.runMutation(internal.chat.saveAssistantMessage, {
-        documentId: args.documentId,
-        userId,
-        content: message,
-      });
-      throw new Error(message);
+      return { ok: false, error: message };
     }
   },
 });
@@ -260,7 +279,10 @@ export const quickInlineEdit = action({
     ),
     documentPlainText: v.optional(v.string()),
   },
-  handler: async (ctx, args): Promise<{ text: string }> => {
+  handler: async (
+    ctx,
+    args
+  ): Promise<{ ok: true; text: string } | { ok: false; error: string }> => {
     const userId = await getAuthUserId(ctx);
     if (!userId) throw new Error("Unauthorized");
 
@@ -320,11 +342,11 @@ export const quickInlineEdit = action({
 
       const updated = completion.choices[0]?.message.content?.trim();
       if (!updated) {
-        throw new Error("OpenAI returned an empty rewrite.");
+        return { ok: false, error: "OpenAI returned an empty rewrite." };
       }
-      return { text: updated };
+      return { ok: true, text: updated };
     } catch (err) {
-      throw new Error(formatOpenAIError(err));
+      return { ok: false, error: formatOpenAIError(err) };
     }
   },
 });

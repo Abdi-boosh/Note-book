@@ -6,7 +6,11 @@ export const { auth, signIn, signOut, store, isAuthenticated } = convexAuth({
     Password({
       profile(params) {
         const email = String(params.email ?? "").trim().toLowerCase();
-        const rawName = typeof params.name === "string" ? params.name.trim() : "";
+        if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) {
+          throw new Error("Please enter a valid email address.");
+        }
+        const rawName =
+          typeof params.name === "string" ? params.name.trim().slice(0, 100) : "";
         return {
           email,
           ...(rawName ? { name: rawName } : {}),

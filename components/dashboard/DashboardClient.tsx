@@ -48,6 +48,7 @@ export function DashboardClient() {
   } | null>(null);
   const [busyAction, setBusyAction] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!authLoading && !isAuthenticated) {
@@ -67,11 +68,15 @@ export function DashboardClient() {
   }, [documents, search]);
 
   const handleCreate = async () => {
+    setActionError(null);
     setCreating(true);
     try {
       const id = await createDocument({ title: "Untitled Document" });
       router.push(`/documents/${id}`);
-    } catch {
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not create document."
+      );
       setCreating(false);
     }
   };
@@ -79,6 +84,7 @@ export function DashboardClient() {
   const handleRenameSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!renamingDoc) return;
+    setActionError(null);
     setBusyAction(true);
     try {
       await renameDocument({
@@ -86,6 +92,10 @@ export function DashboardClient() {
         title: renamingDoc.title,
       });
       setRenamingDoc(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not rename document."
+      );
     } finally {
       setBusyAction(false);
     }
@@ -93,20 +103,30 @@ export function DashboardClient() {
 
   const handleDeleteConfirm = async () => {
     if (!deletingDoc) return;
+    setActionError(null);
     setBusyAction(true);
     try {
       await deleteDocument({ documentId: deletingDoc.id });
       setDeletingDoc(null);
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not delete document."
+      );
     } finally {
       setBusyAction(false);
     }
   };
 
   const handleSignOut = async () => {
+    setActionError(null);
     setSigningOut(true);
     try {
       await signOut();
       router.replace("/");
+    } catch (err) {
+      setActionError(
+        err instanceof Error ? err.message : "Could not sign out."
+      );
     } finally {
       setSigningOut(false);
     }
@@ -148,6 +168,21 @@ export function DashboardClient() {
       </header>
 
       <main className="mx-auto max-w-6xl px-6 py-10">
+        {actionError && (
+          <div
+            role="alert"
+            className="mb-5 flex items-center justify-between gap-3 rounded-xl border border-red-200 bg-red-50 px-4 py-2.5 text-xs text-red-700"
+          >
+            <span>{actionError}</span>
+            <button
+              type="button"
+              onClick={() => setActionError(null)}
+              className="rounded px-2 py-0.5 font-medium hover:bg-red-100 cursor-pointer"
+            >
+              Dismiss
+            </button>
+          </div>
+        )}
         {/* Heading + New Document CTA */}
         <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>

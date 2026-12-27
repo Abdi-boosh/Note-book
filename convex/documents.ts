@@ -53,6 +53,10 @@ export const get = query({
   },
 });
 
+const MAX_TITLE_LEN = 160;
+const MAX_CONTENT_JSON_LEN = 500_000;
+const MAX_PLAIN_TEXT_LEN = 250_000;
+
 export const create = mutation({
   args: { title: v.optional(v.string()) },
   handler: async (ctx, args) => {
@@ -60,7 +64,8 @@ export const create = mutation({
     if (!userId) throw new Error("Unauthorized");
 
     const now = Date.now();
-    const title = args.title?.trim() || "Untitled Document";
+    const title =
+      args.title?.trim().slice(0, MAX_TITLE_LEN) || "Untitled Document";
 
     return await ctx.db.insert("documents", {
       userId,
@@ -90,7 +95,7 @@ export const rename = mutation({
     }
 
     const now = Date.now();
-    const title = args.title.trim().slice(0, 160) || "Untitled Document";
+    const title = args.title.trim().slice(0, MAX_TITLE_LEN) || "Untitled Document";
 
     await ctx.db.patch(args.documentId, {
       title,
@@ -116,6 +121,13 @@ export const updateContent = mutation({
     const doc = await ctx.db.get(args.documentId);
     if (!doc || doc.userId !== userId) {
       throw new Error("Document not found");
+    }
+
+    if (args.contentJson.length > MAX_CONTENT_JSON_LEN) {
+      throw new Error("Document is too large to save (max 500KB).");
+    }
+    if (args.plainText.length > MAX_PLAIN_TEXT_LEN) {
+      throw new Error("Document text exceeds the maximum supported length.");
     }
 
     const now = Date.now();
